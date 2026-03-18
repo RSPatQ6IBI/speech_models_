@@ -14,16 +14,24 @@ class AudioFeatureEngineering:
         self.samples = samples
         self.rate = rate
 
-    def compute_audio_buffer_(samples, rate, buffer_size_, buffer_overlap_):
-        # Compute the hop length based on the buffer size and overlap
-        # The hop length is the number of samples to move forward for each buffer
-        # For example, if buffer_size_ is 1024 and buffer_overlap_ is 512, 
-        # then hop_length will be 512
-        hop_length = buffer_size_ - buffer_overlap_
-        num_buffers = int(np.ceil((len(samples) - buffer_size_) / hop_length))
+    def buffer_signal(data, windowLen, dataOverlap):
+        step = windowLen - dataOverlap
+        # Calculate required segments, padding with zeros if needed
+        num_segments = int(np.ceil((len(data) - dataOverlap) / step))
+        padded_data = np.pad(data, (0, (num_segments * step + dataOverlap) - len(data)), 'constant')
+        
+        # Create windows using stride_tricks for efficiency (alternative to manual slicing)
+        shape = (num_segments, windowLen)
+        strides = (padded_data.strides[0] * step, padded_data.strides[0])
+        return np.lib.stride_tricks.as_strided(padded_data, shape=shape, strides=strides)
+
+
+    def compute_audio_buffer_(samples, rate, buffer_size_, hop_length_):
+        overlap_ = buffer_size_ - hop_length_
+        num_buffers_ = (len(samples)-buffer_size_)//hop_length_
         audio_buffers = []
-        for i in range(num_buffers):
-            start = i * hop_length
+        for idx_ in range(num_buffers_):
+            start = idx_ * hop_length_
             end = start + buffer_size_
             buffer = samples[start:end]
             if len(buffer) < buffer_size_:
