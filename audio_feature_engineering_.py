@@ -176,3 +176,71 @@ class AudioFeatureEngineering:
 
 # # To use a more direct function, the older scipy.signal.lpc is useful.
 # # If you are in an environment where it's still available, it provides a simpler interface.
+
+
+
+
+
+
+# CUSTOM LPC ANALYSIS FUNCTION
+# audio_buffer_ = audio_buff_
+# lporder_ = 13
+# lpspectrum_ = []
+# lpspectrum_librosa_ = []
+# lpresidual_ = []
+# for a_frame_ in audio_buffer_:
+#     # a_frame_pre_ = librosa.effects.preemphasis(a_frame_, coef=0.97)
+#     # coeff_, res_ = AudioFeatureEngineering_.lpc_analysis(a_frame_pre_, lporder_)
+#     coeff_librosa_ = librosa.lpc(a_frame_, order=lporder_)
+#     # fft = np.fft.fft(coeff_, n=nfft)
+#     fft_librosa_ = np.fft.fft(coeff_librosa_, n=nfft)
+#     # magnitude = 1/np.abs(fft[(len(fft)//2):])
+#     # magnitude = magnitude/np.max(np.abs(magnitude)) # Normalize the magnitude spectrum
+#     magnitude_librosa_ = 1/np.abs(fft_librosa_[:len(fft_librosa_)//2])
+#     magnitude_librosa_ = magnitude_librosa_/np.max(np.abs(magnitude_librosa_)) # Normalize the magnitude spectrum
+#     if len(lpspectrum_) == 0:
+#         # lpspectrum_ = magnitude # Normalize the magnitude spectrum
+#         # lpresidual_ = res_
+#         lpspectrum_librosa_ = magnitude_librosa_
+#     else:
+#         lpspectrum_ = np.vstack([lpspectrum_, magnitude])
+#         lpresidual_ = np.vstack([lpresidual_, res_])
+#         lpspectrum_librosa_ = np.vstack([lpspectrum_librosa_, magnitude_librosa_])
+# # print('LPC spectrum shape: {}, and residual shape: {}'.format(lpspectrum_.shape, lpresidual_.shape))
+# #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION RESIDUAL
+# res_sig_ = []
+# hop_ = winL - olap_length_
+# for idx_ in range(lpresidual_.shape[0]-1):
+#     tempA_ = lpresidual_[idx_,hop_:]
+#     tempB_ = lpresidual_[idx_+1,:olap_length_]
+#     tempC_ = scipy.signal.oaconvolve(tempA_, tempB_, mode='same')
+    
+#     if len(res_sig_) == 0:
+#         res_sig_ = tempA_[:hop_]
+#         res_sig_ = np.hstack([res_sig_, tempC_])
+#     else:
+#         # print( len(lpresidual_[idx_,olap_length_:-olap_length_]) ,len(tempC_))
+#         res_sig_ = np.hstack([res_sig_,  lpresidual_[idx_,olap_length_:-olap_length_],tempC_])
+
+
+# # print(len(data))
+# # plt.subplot(2, 1, 1)
+# # plt.plot(res_sig_)
+# # plt.grid()
+# # plt.subplot(2, 1, 2)
+# # plt.plot(data)
+# # plt.plot(res_sig_)
+# # plt.grid()
+# # plt.show()
+
+
+# # # PLOT AND COMPARE FFT SPECTROGRAM AND LPC SPECTRUM
+# # plt.figure(figsize=(10, 6))
+# # plt.subplot(2, 1, 1)
+# # plt.imshow(10*np.log10(lpspectrum_.T), aspect='auto', origin='lower', cmap='magma')
+# # plt.ylabel("Frequency")
+# # plt.subplot(2, 1, 2)
+# # plt.imshow(log_spectrogram_librosa_, aspect='auto', origin='lower', cmap='plasma')
+# # plt.xlabel("Frame #")
+# # plt.ylabel("Frequency")
+# # plt.show()

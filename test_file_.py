@@ -1,5 +1,6 @@
 import os
 from turtle import pd
+import librosa
 import pip
 import pyflac
 from pyflac import FileDecoder
@@ -15,11 +16,18 @@ from plotting_sig_ import plot_signal_ as plot_signal_
 from convert_dir_flac_to_wav_ import convert_flac_to_wav_dir_ as convert_dir_fn_
 from audio_feature_engineering_ import AudioFeatureEngineering as AudioFeatureEngineering_
 import matplotlib.pyplot as plt
+from speech_vad_ import get_vad_
+from torch_lpc import LPCCoefficients
 
-from uaing_torch_lpc_ import change_conda_env_
 the_path_ = os.getcwd()
 the_path_ = the_path_.replace("\\", "/")
-from speech_vad_ import get_vad_
+
+# the_path_ = os.getcwd()
+# the_path_ = the_path_.replace("\\", "/")
+# audio_file_ = the_path_+'/dataset_/84280/174-84280-0001.wav' 
+# data, samplerate = sf.read(audio_file_)
+# print('Audio data shape: {}'.format(data.shape))
+# print('Sample rate: {}'.format(samplerate))
 
 
 # _-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-
@@ -41,10 +49,11 @@ for root, dirs, files in os.walk(the_path_):
                 data, samplerate = sf.read(wav_file)
 
 
-winL = 512
+winL = 256
 nfft = 1024
-olap_length_ = int(winL // 4)
-a_file_ = all_audio_files_[5]
+olap_length_ = int(winL // 2)
+
+a_file_ = all_audio_files_[15]
 data, samplerate = sf.read(a_file_)
 
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-
@@ -87,57 +96,42 @@ print('Audio buffer shape: {}, Data length: {}'.format(np.shape(audio_buff_), le
 # freqs, bins, spec_scipy_ = AudioFeatureEngineering_.compute_spectrogram_scipy_(data, samplerate, nfft, winL, hop_length_, plot_flag_=False)
 # print('Scipy spectrogram shape: {}'.format(spec_scipy_.shape))
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION COEFFICIENTS AND LPC SPECTRUM
-# audio_buffer_ = audio_buff_
-# lporder_ = 14
-# lpspectrum_ = []
-# lpresidual_ = []
-# for a_frame_ in audio_buffer_:
-#     coeff_, res_ = AudioFeatureEngineering_.lpc_analysis(a_frame_, lporder_)
-#     fft = np.fft.fft(coeff_, n=nfft)
-#     magnitude = 1/np.abs(fft[:len(fft)//2])
-#     if len(lpspectrum_) == 0:
-#         lpspectrum_ = magnitude
-#         lpresidual_ = res_
-#     lpspectrum_ = np.vstack([lpspectrum_, magnitude])
-#     lpresidual_ = np.vstack([lpresidual_, res_])
-# print('LPC spectrum shape: {}, and residual shape: {}'.format(lpspectrum_.shape, lpresidual_.shape))
-# #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION RESIDUAL
-# res_sig_ = []
-# hop_ = winL - olap_length_
-# for idx_ in range(lpresidual_.shape[0]-1):
-#     tempA_ = lpresidual_[idx_,hop_:]
-#     tempB_ = lpresidual_[idx_+1,:olap_length_]
-#     tempC_ = scipy.signal.oaconvolve(tempA_, tempB_, mode='same')
-    
-#     if len(res_sig_) == 0:
-#         res_sig_ = tempA_[:hop_]
-#         res_sig_ = np.hstack([res_sig_, tempC_])
-#     else:
-#         print( len(lpresidual_[idx_,olap_length_:-olap_length_]) ,len(tempC_))
-#         res_sig_ = np.hstack([res_sig_,  lpresidual_[idx_,olap_length_:-olap_length_],tempC_])
-#         print('Residual signal shape: {}'.format(res_sig_.shape))
+#-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION ANALYSIS USING TORCH_LPC 
 
-# print(len(data))
-# plt.subplot(2, 1, 1)
-# plt.plot(res_sig_)
-# plt.grid()
-# plt.subplot(2, 1, 2)
-# plt.plot(data)
-# plt.plot(res_sig_)
-# plt.grid()
-# plt.show()
+sr = samplerate
+frame_duration = .016 # in seconds, typically 10-20ms for speech processing
+frame_overlap  = .5 # 50% overlap between frames
+K              = 14 # LPC order
+lpc_prep       = LPCCoefficients(
+    sr,
+    duration=frame_duration,
+    overlap=frame_overlap,
+    order = ( K - 1 ), 
+    padded=True
+)
 
+data = torch.from_numpy(data).float().unsqueeze(0) # Add batch dimension
+alphas = lpc_prep( data )
+lpcoeff_mat_ = alphas.cpu().detach().numpy()
+lpcoeff_mat_ = lpcoeff_mat_.squeeze(0) # Remove batch dimension
 
-# # # PLOT AND COMPARE FFT SPECTROGRAM AND LPC SPECTRUM
-# plt.figure(figsize=(10, 6))
-# plt.subplot(2, 1, 1)
-# plt.imshow(10*np.log10(lpspectrum_.T), aspect='auto', origin='lower', cmap='magma')
-# plt.ylabel("Frequency")
-# plt.subplot(2, 1, 2)
-# plt.imshow(log_spectrogram_librosa_, aspect='auto', origin='lower', cmap='plasma')
-# plt.xlabel("Frame #")
-# plt.ylabel("Frequency")
-# plt.show()
+lpspectrum_torch_ = []
+for a_frame_ in lpcoeff_mat_:
+    fft = np.fft.fft(a_frame_, n=nfft)
+    magnitude = 1/np.abs(fft[:len(fft)//2])
+    magnitude = magnitude/np.max(np.abs(magnitude))
+    if len(lpspectrum_torch_) == 0:
+        lpspectrum_torch_ = magnitude # Normalize the magnitude spectrum
+    else:
+       lpspectrum_torch_ = np.vstack([lpspectrum_torch_, magnitude])
+# print('LPC spectrum shape: {}'.format(lpspectrum_torch_.shape))
+plt.figure(figsize=(10, 6))
+plt.imshow(10*np.log10(lpspectrum_torch_.T), aspect='auto', origin='lower', cmap='magma')
+plt.xlabel("Frame #")
+plt.ylabel("Frequency")
+plt.title("LPC Spectrum using torch_lpc")
+plt.grid()
+plt.show()
+
 
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION SYNTHESIS 
-

@@ -106,29 +106,3 @@ class LPCCoefficients( nn.Module ):
 
         alphas[ alphas != alphas ] = 0.
         return alphas
-
-
-import os
-import soundfile as sf
-the_path_ = os.getcwd()
-the_path_ = the_path_.replace("\\", "/")
-audio_file_ = the_path_+'/dataset_/84280/174-84280-0001.wav' 
-data, samplerate = sf.read(audio_file_)
-print('Audio data shape: {}'.format(data.shape))
-print('Sample rate: {}'.format(samplerate))
-
-sr = samplerate
-frame_duration = .016 # in seconds, typically 10-20ms for speech processing
-frame_overlap  = .5 # 50% overlap between frames
-K              = 32 # LPC order
-lpc_prep       = LPCCoefficients(
-    sr,
-    duration=frame_duration,
-    overlap=frame_overlap,
-    order = ( K - 1 ), 
-    padded=True
-)
-
-data = torch.from_numpy(data).float().unsqueeze(0) # Add batch dimension
-alphas = lpc_prep( data )
-print('LPC coefficients shape: {}'.format(alphas.shape))
