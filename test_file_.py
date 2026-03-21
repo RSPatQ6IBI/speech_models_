@@ -7,6 +7,8 @@ from pyflac import FileDecoder
 import scipy.signal
 from torch import stft
 import torch
+import torchaudio.transforms as transforms
+import torchaudio
 from flac2wav_ import convert_flac_to_wav as convert_fn_
 import soundfile as sf
 import matplotlib.pyplot as plt
@@ -22,8 +24,6 @@ from torch_lpc import LPCCoefficients
 the_path_ = os.getcwd()
 the_path_ = the_path_.replace("\\", "/")
 
-# the_path_ = os.getcwd()
-# the_path_ = the_path_.replace("\\", "/")
 # audio_file_ = the_path_+'/dataset_/84280/174-84280-0001.wav' 
 # data, samplerate = sf.read(audio_file_)
 # print('Audio data shape: {}'.format(data.shape))
@@ -90,7 +90,7 @@ data = audio_vad_sig_
 audio_buff_ = AudioFeatureEngineering_.buffer_signal(data, winL, olap_length_)
 print('Audio buffer shape: {}, Data length: {}'.format(np.shape(audio_buff_), len(data)))
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LIBROSA SPECTROGRAM 
-# audio_spectrogram_librosa_, log_spectrogram_librosa_ = AudioFeatureEngineering_.compute_spectrogram_librosa_(data, samplerate, nfft, hop_length_, win_length=winL, plot_flag_=True)
+# audio_spectrogram_librosa_, log_spectrogram_librosa_, stft_librosa_ = AudioFeatureEngineering_.compute_spectrogram_librosa_(data, samplerate, nfft, hop_length_, win_length=winL, plot_flag_=True)
 # print('Librosa spectrogram shape: {}'.format(audio_spectrogram_librosa_.shape))
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- SCIPY SPECTROGRAM
 # freqs, bins, spec_scipy_ = AudioFeatureEngineering_.compute_spectrogram_scipy_(data, samplerate, nfft, winL, hop_length_, plot_flag_=False)
@@ -135,3 +135,15 @@ plt.show()
 
 
 #-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- LINEAR PREDICTION SYNTHESIS 
+
+
+#-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_- MEL FREQUENCY CEPSTRAL COEFFICIENTS (MFCCs) USING TORCHAUDIO 
+
+transform = transforms.MFCC(
+sample_rate=samplerate,
+n_mfcc=13,
+melkwargs={"n_fft": 512, "hop_length": 256, "n_mels": 23, "center": False},
+)
+mfcc = transform(data)
+print('MFCC shape: {}'.format(mfcc.shape))
+mfcc_mat_ = mfcc.squeeze(0) # Remove batch dimension

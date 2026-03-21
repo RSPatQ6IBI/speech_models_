@@ -77,7 +77,7 @@ class AudioFeatureEngineering:
             plt.ylabel("Frequency")
             plt.colorbar()
             plt.show()
-        return spectrogram, log_spectrogram
+        return spectrogram, log_spectrogram, stft
     
     def compute_spectrogram_scipy_(samples, rate, nfft=1024, winL=None, hop_length=None, plot_flag_ = False):
         from scipy import signal
@@ -90,13 +90,13 @@ class AudioFeatureEngineering:
         # Plot with plotly
             trace = [go.Heatmap(
                 x= bins,
-                y= freqs,
+                y= freqs/1000,
                 z= 10*np.log10(spec_scipy_),
-                colorscale='Jet',
+                colorscale='magma',
                 )]
             layout = go.Layout(
-                title = 'Spectrogram with plotly',
-                yaxis = dict(title = 'Frequency'), # x-axis label
+                title = 'Log Spectrogram with plotly',
+                yaxis = dict(title = 'Frequency (kHz)'), # x-axis label
                 xaxis = dict(title = 'Time'), # y-axis label
                 )
             fig = go.Figure(data=trace, layout=layout)
@@ -104,7 +104,10 @@ class AudioFeatureEngineering:
         return freqs, bins, spec_scipy_ 
 
     
-
+    def compute_stft_scipy_(samples, rate,  window='hann_periodic', nperseg=256, 
+                            noverlap=None, nfft=None, detrend=False, return_onesided=True):
+        return signal.stft(samples, fs=rate, window=window, nperseg=nperseg, noverlap=noverlap, nfft=nfft, detrend=detrend, return_onesided=return_onesided)    
+    
     # Function to compute LPC coefficients and residual
     def lpc_analysis(speech_segment, order):
         # Autocorrelation method to find coefficients
@@ -244,3 +247,29 @@ class AudioFeatureEngineering:
 # # plt.xlabel("Frame #")
 # # plt.ylabel("Frequency")
 # # plt.show()
+
+
+def remove_silence(audio, sample_rate):
+    # ---- Remove silence using pydub
+    from pydub.silence import split_on_silence
+    from pydub import AudioSegment, effects 
+    from scipy.io.wavfile import read, write
+    # Pass audio
+    audio_chunks = split_on_silence(
+    audio,
+    min_silence_len = 2*sample_rate,
+    silence_thresh = -45,
+    keep_silence = sample_rate/100,)
+    #audio chunks are combined here
+    audio_processed = sum(audio_chunks)
+    audio_processed = np.array(audio_processed.get_array_of_samples()) 
+    return audio_processed
+    
+    # ---- Remove silence using pyaudioanalysis 
+    # https://github.com/tyiannak/pyAudioAnalysis/tree/master/pyAudioAnalysis
+    from pyAudioAnalysis import audioBasicIO as aIO
+    from pyAudioAnalysis import audioSegmentation as aS
+    
+    segments = aS.silence_removal(x = audio, Fs = sample_rate,st_win=0.020, st_step=0.020, smooth_window=1.0, 
+                                weight=0.3, 
+                                plot=True)
